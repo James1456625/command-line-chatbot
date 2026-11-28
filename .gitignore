@@ -3,6 +3,12 @@
 .env.local
 .env.*.local
 
+# Node.js / Vue
+node_modules/
+dist/
+dist-ssr/
+coverage/
+
 # Python
 __pycache__/
 *.py[cod]
