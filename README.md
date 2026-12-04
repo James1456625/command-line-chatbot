@@ -59,12 +59,14 @@ npm run dev
 
 浏览器访问终端输出的地址（默认：`http://localhost:5173`）。本次前端只是 Vue 3 脚手架，尚未接入 API。
 
-## 接口说明
+## 第七次作业：班级作业提交板
 
-- `GET /sessions`：获取所有会话
-- `POST /sessions`：创建会话
-- `GET /sessions/{session_id}/messages`：获取某会话消息记录
-- `POST /chat`：发送消息并返回回复
-- `GET /chat/stream`：流式聊天接口
-- `DELETE /sessions/{session_id}`：删除会话
-- `POST /sessions/{session_id}/clear`：清空某会话
+本次在 `frontend/src/App.vue` 中实现了单页面作业提交板：包含班级统计与完成进度、个人主页/聊天机器人/其他类型统计、必填项校验、备注字数统计、提交记录删除与清空功能，以及窄屏响应式卡片样式。页面只在前端内存中保存记录，不接后端、不使用本地存储。
+
+启动方式：
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
