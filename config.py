@@ -8,6 +8,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     """所有可变配置集中管理，通过 .env 覆盖默认值"""
 
+    SERPER_API_KEY: SecretStr = SecretStr("")
+
     # API 配置
     CHATBOT_API_KEY: SecretStr = Field(
         default="",

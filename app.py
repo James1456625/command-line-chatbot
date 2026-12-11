@@ -6,6 +6,9 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
+from fastapi.staticfiles import StaticFiles
+from openai import APITimeoutError
+from agent import run_agent
 from llm import call_llm
 from store import ChatStore, get_store
 
@@ -36,9 +39,12 @@ def _extract_message(payload: ChatRequest | None = None, message: str | None = N
     return text.strip()
 
 
+DIST = Path(__file__).resolve().parents[1] / "frontend" / "dist"
+
+
 @app.get("/")
 def read_index() -> FileResponse:
-    return FileResponse(Path(__file__).with_name("index.html"))
+    return FileResponse(DIST / "index.html" if (DIST / "index.html").exists() else Path(__file__).with_name("index.html"))
 
 
 @app.get("/sessions")
@@ -125,6 +131,44 @@ async def chat_stream(session_id: str | None = Query(default=None), message: str
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.post("/agent")
+def agent(payload: ChatRequest):
+    question = _extract_message(payload)
+    session_id = payload.session_id
+    if session_id and not store.get_session(session_id):
+        raise HTTPException(404, "会话不存在")
+    history = store.get_messages(session_id) if session_id else []
+    try:
+        reply, steps, sources = run_agent(history, question)
+    except APITimeoutError:
+        raise HTTPException(503, "模型响应超时，请稍后重试")
+    except Exception:
+        raise HTTPException(502, "模型未返回有效回复，请检查服务配置后重试")
+    if not session_id:
+        session_id = store.create_session(question[:30])["id"]
+    store.add_turn(session_id, question, reply)
+    return {"session_id": session_id, "reply": reply, "steps": steps, "sources": sources}
+
+
+# Preserve the original endpoints and expose the same API under /api for the SPA.
+from fastapi.routing import APIRoute
+
+for route in list(app.routes):
+    if isinstance(route, APIRoute) and route.path != "/":
+        app.add_api_route("/api" + route.path, route.endpoint, methods=route.methods,
+                          include_in_schema=False)
+
+if (DIST / "assets").is_dir():
+    app.mount("/assets", StaticFiles(directory=DIST / "assets"), name="assets")
+
+
+@app.get("/{path:path}", include_in_schema=False)
+def frontend_page(path: str):
+    if path == "api" or path.startswith("api/") or not (DIST / "index.html").is_file():
+        raise HTTPException(404, "页面不存在")
+    return FileResponse(DIST / "index.html")
 
 
 if __name__ == "__main__":
